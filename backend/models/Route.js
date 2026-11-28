@@ -13,13 +13,26 @@ const routeSchema = new mongoose.Schema({
   endPoint: {
     name: String
   },
-  stops: [{
-    name: {
-      type: String,
-      required: true
-    },
-    estimatedTime: String // Time from start point
-  }],
+stops: [{
+  name: {
+    type: String,
+    required: true
+  },
+  estimatedTime: {
+    type: String,
+    default: ""
+  },
+  latitude: {
+    type: Number,
+    min: -90,
+    max: 90
+  },
+  longitude: {
+    type: Number,
+    min: -180,
+    max: 180
+  }
+}],
   totalDistance: {
     type: Number, // in kilometers
     default: 0

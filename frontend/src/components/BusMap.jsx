@@ -1,11 +1,13 @@
-
 import React, { useEffect, useRef } from 'react';
 
 const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
   const mapRef = useRef(null);
   const mapInstanceRef = useRef(null);
   const markersRef = useRef({});
-  const leafletScriptRef = useRef(null);
+  const latestDataRef = useRef({ buses, selectedBus });
+
+  // Keep the newest props available to Leaflet callbacks, including script onload.
+  latestDataRef.current = { buses, selectedBus };
 
   const updateBusMarkers = () => {
     const map = mapInstanceRef.current;
@@ -13,25 +15,23 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
 
     if (!map || !L) return;
 
-    // Remove old markers
-    Object.values(markersRef.current).forEach(marker => {
-      if (map.hasLayer(marker)) {
-        map.removeLayer(marker);
-      }
+    Object.values(markersRef.current).forEach((marker) => {
+      if (map.hasLayer(marker)) map.removeLayer(marker);
     });
-
     markersRef.current = {};
 
-    // Safely handle bus data
-    const safeBuses = Array.isArray(buses) ? buses : [];
+    const { buses: currentBuses, selectedBus: currentSelectedBus } =
+      latestDataRef.current;
+    const safeBuses = Array.isArray(currentBuses) ? currentBuses : [];
+    let selectedMarker = null;
+    const markerList = [];
 
-    safeBuses.forEach(bus => {
+    safeBuses.forEach((bus, index) => {
       if (!bus?.location) return;
 
       const lat = Number(bus.location.latitude);
       const lng = Number(bus.location.longitude);
 
-      // Validate coordinates
       if (
         !Number.isFinite(lat) ||
         !Number.isFinite(lng) ||
@@ -44,69 +44,75 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
       }
 
       const isSelected =
-        selectedBus && selectedBus.number === bus.number;
+        currentSelectedBus &&
+        String(currentSelectedBus.number) === String(bus.number);
 
       const isOnline = bus.status === 'Online';
-      const iconColor = isOnline ? 'green' : 'red';
+      const iconColor = isSelected ? '#2563eb' : isOnline ? '#16a34a' : '#dc2626';
+      const markerSize = isSelected ? 38 : 28;
 
       const iconHtml = `
         <div style="
+          width: ${markerSize}px;
+          height: ${markerSize}px;
+          box-sizing: border-box;
           background: ${iconColor};
-          width: 20px;
-          height: 20px;
+          border: ${isSelected ? '4px solid #dbeafe' : '3px solid #ffffff'};
           border-radius: 50%;
-          border: 3px solid white;
-          box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+          box-shadow: ${isSelected
+            ? '0 0 0 5px rgba(37, 99, 235, 0.25), 0 3px 8px rgba(0,0,0,0.35)'
+            : '0 2px 5px rgba(0,0,0,0.3)'};
           display: flex;
           align-items: center;
           justify-content: center;
           color: white;
-          font-size: 12px;
+          font-size: ${isSelected ? '16px' : '12px'};
           font-weight: bold;
-        ">🚌</div>
+        ">${isSelected ? '★' : 'B'}</div>
       `;
 
       const customIcon = L.divIcon({
         html: iconHtml,
         className: 'custom-bus-icon',
-        iconSize: [26, 26],
-        iconAnchor: [13, 13]
+        iconSize: [markerSize, markerSize],
+        iconAnchor: [markerSize / 2, markerSize / 2]
       });
 
-      const marker = L.marker([lat, lng], {
-        icon: customIcon
-      }).addTo(map);
+      const marker = L.marker([lat, lng], { icon: customIcon }).addTo(map);
 
-      marker.bindPopup(`
-        <div style="text-align: center;">
-          <strong>Bus ${bus.number || 'Unknown'}</strong><br/>
-          Route: ${bus.route || 'Unknown'}<br/>
-          Status: <span style="color: ${iconColor};">
-            ${bus.status || 'Unknown'}
-          </span><br/>
-          ${bus.eta ? `ETA: ${bus.eta}` : ''}
-        </div>
-      `);
+      const popupContent = document.createElement('div');
+      popupContent.style.textAlign = 'center';
 
-      markersRef.current[bus.number || `bus-${lat}-${lng}`] = marker;
+      const title = document.createElement('strong');
+      title.textContent = `Bus ${bus.number || 'Unknown'}`;
+      popupContent.appendChild(title);
+      popupContent.appendChild(document.createElement('br'));
+      popupContent.append(`Route: ${bus.route || 'Unknown'}`);
+      popupContent.appendChild(document.createElement('br'));
+      popupContent.append(`Status: ${bus.status || 'Unknown'}`);
 
-      if (isSelected) {
-        map.setView([lat, lng], 15);
-        marker.openPopup();
+      if (bus.eta) {
+        popupContent.appendChild(document.createElement('br'));
+        popupContent.append(`ETA: ${bus.eta}`);
       }
+
+      marker.bindPopup(popupContent);
+      markersRef.current[bus.number || `bus-${index}-${lat}-${lng}`] = marker;
+      markerList.push(marker);
+
+      if (isSelected) selectedMarker = marker;
     });
 
-    // Fit map only when valid markers exist
-    if (!selectedBus) {
-      const markerList = Object.values(markersRef.current);
+    if (selectedMarker) {
+      const selectedLatLng = selectedMarker.getLatLng();
+      map.setView(selectedLatLng, 16, { animate: true });
+      selectedMarker.openPopup();
+    } else if (markerList.length > 0) {
+      const group = L.featureGroup(markerList);
+      const bounds = group.getBounds();
 
-      if (markerList.length > 0) {
-        const group = L.featureGroup(markerList);
-        const bounds = group.getBounds();
-
-        if (bounds.isValid()) {
-          map.fitBounds(bounds.pad(0.1));
-        }
+      if (bounds.isValid()) {
+        map.fitBounds(bounds.pad(0.1), { maxZoom: 15 });
       }
     }
   };
@@ -114,6 +120,7 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
   useEffect(() => {
     let cancelled = false;
     let scriptElement = null;
+    let createdScript = false;
 
     const initializeMap = () => {
       if (
@@ -126,33 +133,29 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
       }
 
       const L = window.L;
-
       mapInstanceRef.current = L.map(mapRef.current).setView(
         [23.2599, 77.4126],
         12
       );
 
-      L.tileLayer(
-        'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        {
-          attribution: '&copy; OpenStreetMap contributors'
-        }
-      ).addTo(mapInstanceRef.current);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap contributors'
+      }).addTo(mapInstanceRef.current);
 
       updateBusMarkers();
     };
 
     const loadLeaflet = () => {
-      // Leaflet already loaded
       if (window.L) {
         initializeMap();
         return;
       }
 
-      // Load CSS
-      if (!document.querySelector(
-        'link[href*="leaflet@1.9.4/dist/leaflet.css"]'
-      )) {
+      if (
+        !document.querySelector(
+          'link[href*="leaflet@1.9.4/dist/leaflet.css"]'
+        )
+      ) {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
         link.href =
@@ -160,30 +163,25 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
         document.head.appendChild(link);
       }
 
-      // Reuse an existing script if present
       const existingScript = document.querySelector(
         'script[src*="leaflet@1.9.4/dist/leaflet.js"]'
       );
 
       if (existingScript) {
         scriptElement = existingScript;
+        existingScript.addEventListener('load', initializeMap);
 
-        if (window.L) {
-          initializeMap();
-        } else {
-          existingScript.addEventListener('load', initializeMap);
-        }
-
+        // Covers the case where the script finished loading just before listener setup.
+        if (window.L) initializeMap();
         return;
       }
 
-      // Load Leaflet JavaScript
       scriptElement = document.createElement('script');
-      leafletScriptRef.current = scriptElement;
       scriptElement.src =
         'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
       scriptElement.onload = initializeMap;
       document.body.appendChild(scriptElement);
+      createdScript = true;
     };
 
     loadLeaflet();
@@ -193,6 +191,9 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
 
       if (scriptElement) {
         scriptElement.removeEventListener('load', initializeMap);
+        if (createdScript && !window.L) {
+          scriptElement.remove();
+        }
       }
 
       if (mapInstanceRef.current) {
@@ -205,9 +206,7 @@ const BusMap = ({ buses = [], selectedBus, height = '400px' }) => {
   }, []);
 
   useEffect(() => {
-    if (mapInstanceRef.current && window.L) {
-      updateBusMarkers();
-    }
+    updateBusMarkers();
   }, [buses, selectedBus]);
 
   return (

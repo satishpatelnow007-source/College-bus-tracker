@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import BusMap from '../components/BusMap';
 import { socketEvents } from '../utils/socket';
@@ -13,6 +12,9 @@ const StudentDashboard = () => {
   const [activeTab, setActiveTab] = useState('tracking');
   const [loading, setLoading] = useState(true);
 
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
+
   useEffect(() => {
     const token = localStorage.getItem('token');
 
@@ -22,7 +24,6 @@ const StudentDashboard = () => {
     }
 
     socketEvents.connect();
-
     let isMounted = true;
 
     const loadDashboardData = async () => {
@@ -32,9 +33,7 @@ const StudentDashboard = () => {
         fetchBuses()
       ]);
 
-      if (isMounted) {
-        setLoading(false);
-      }
+      if (isMounted) setLoading(false);
     };
 
     const timer = setTimeout(loadDashboardData, 100);
@@ -42,7 +41,6 @@ const StudentDashboard = () => {
     socketEvents.onBusLocationUpdate((data) => {
       setBuses((prevBuses) => {
         const updatedBuses = [...prevBuses];
-
         const busIndex = updatedBuses.findIndex(
           (bus) => bus.number === data.busNumber
         );
@@ -107,7 +105,6 @@ const StudentDashboard = () => {
   const fetchBuses = async () => {
     try {
       const response = await api.get('/student/buses');
-
       setBuses(
         (response.data.buses || []).map((bus) => ({
           number: bus.busNumber,
@@ -120,6 +117,75 @@ const StudentDashboard = () => {
       console.error('Error fetching buses:', error);
       setBuses([]);
     }
+  };
+
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
+  const filteredBuses = buses.filter((bus) => {
+    if (!normalizedSearch) return true;
+
+    return (
+      String(bus.number || '').toLowerCase().includes(normalizedSearch) ||
+      String(bus.route || '').toLowerCase().includes(normalizedSearch)
+    );
+  });
+
+  const busSuggestions = normalizedSearch
+    ? buses
+        .filter((bus) =>
+          `${bus.number || ''} ${bus.route || ''}`
+            .toLowerCase()
+            .includes(normalizedSearch)
+        )
+        .slice(0, 5)
+        .map((bus) => ({
+          type: 'bus',
+          key: `bus-${bus.number}`,
+          title: `Bus ${bus.number}`,
+          description: `Route: ${bus.route || 'Unknown'}`,
+          bus
+        }))
+    : [];
+
+  const routeSuggestions = normalizedSearch
+    ? routes
+        .filter((route) =>
+          String(route.routeName || '').toLowerCase().includes(normalizedSearch)
+        )
+        .slice(0, 5)
+        .map((route) => ({
+          type: 'route',
+          key: `route-${route._id}`,
+          title: route.routeName,
+          description: `${route.startPoint?.name || 'Start'} → ${route.endPoint?.name || 'End'}`,
+          route
+        }))
+    : [];
+
+  const searchSuggestions = [...busSuggestions, ...routeSuggestions].slice(0, 7);
+
+  const handleSearchChange = (event) => {
+    setSearchQuery(event.target.value);
+    setSelectedBus(null);
+    setShowSearchSuggestions(true);
+  };
+
+  const handleSuggestionSelect = (suggestion) => {
+    if (suggestion.type === 'bus') {
+      setSearchQuery(String(suggestion.bus.number || ''));
+      setSelectedBus(suggestion.bus);
+    } else {
+      setSearchQuery(suggestion.route.routeName || '');
+      setSelectedBus(null);
+    }
+
+    setShowSearchSuggestions(false);
+  };
+
+  const clearSearch = () => {
+    setSearchQuery('');
+    setSelectedBus(null);
+    setShowSearchSuggestions(false);
   };
 
   const handleLogout = () => {
@@ -141,61 +207,45 @@ const StudentDashboard = () => {
 
   return (
     <div className="student-dashboard">
-
       <header className="student-header">
         <div>
           <h1>Student Portal</h1>
           <p>College Campus Bus Tracking System</p>
         </div>
 
-        <button
-          className="student-logout"
-          onClick={handleLogout}
-        >
+        <button className="student-logout" onClick={handleLogout}>
           Logout
         </button>
       </header>
 
       <main className="student-container">
-
         <nav className="student-tabs">
           <button
-            className={`student-tab ${
-              activeTab === 'tracking' ? 'active' : ''
-            }`}
+            className={`student-tab ${activeTab === 'tracking' ? 'active' : ''}`}
             onClick={() => setActiveTab('tracking')}
           >
             Live Tracking
           </button>
 
           <button
-            className={`student-tab ${
-              activeTab === 'routes' ? 'active' : ''
-            }`}
+            className={`student-tab ${activeTab === 'routes' ? 'active' : ''}`}
             onClick={() => setActiveTab('routes')}
           >
             Routes
           </button>
 
           <button
-            className={`student-tab ${
-              activeTab === 'notifications' ? 'active' : ''
-            }`}
+            className={`student-tab ${activeTab === 'notifications' ? 'active' : ''}`}
             onClick={() => setActiveTab('notifications')}
           >
             Notifications
-
             {notifications.length > 0 && (
-              <span className="student-tab-count">
-                {notifications.length}
-              </span>
+              <span className="student-tab-count">{notifications.length}</span>
             )}
           </button>
 
           <button
-            className={`student-tab ${
-              activeTab === 'gallery' ? 'active' : ''
-            }`}
+            className={`student-tab ${activeTab === 'gallery' ? 'active' : ''}`}
             onClick={() => setActiveTab('gallery')}
           >
             Gallery
@@ -204,41 +254,98 @@ const StudentDashboard = () => {
 
         {activeTab === 'tracking' && (
           <div className="tracking-layout">
-
             <section className="bus-list-panel">
               <h3>Available Buses</h3>
 
+              <div className="student-bus-search">
+                <div className="student-bus-search-input-wrap">
+                  <input
+                    type="search"
+                    className="student-bus-search-input"
+                    placeholder="Search by bus number or route..."
+                    value={searchQuery}
+                    onChange={handleSearchChange}
+                    onFocus={() => setShowSearchSuggestions(true)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape') setShowSearchSuggestions(false);
+                      if (event.key === 'Enter' && searchSuggestions.length > 0) {
+                        event.preventDefault();
+                        handleSuggestionSelect(searchSuggestions[0]);
+                      }
+                    }}
+                    aria-label="Search buses by bus number or route"
+                    aria-autocomplete="list"
+                    aria-expanded={showSearchSuggestions && searchSuggestions.length > 0}
+                  />
+
+                  {searchQuery && (
+                    <button
+                      type="button"
+                      className="student-bus-search-clear"
+                      onClick={clearSearch}
+                      aria-label="Clear bus search"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                {showSearchSuggestions && searchQuery.trim() && (
+                  <div className="student-search-suggestions">
+                    {searchSuggestions.length > 0 ? (
+                      searchSuggestions.map((suggestion) => (
+                        <button
+                          type="button"
+                          key={suggestion.key}
+                          className="student-search-suggestion"
+                          onClick={() => handleSuggestionSelect(suggestion)}
+                        >
+                          <span className="student-search-suggestion-details">
+                            <span className="student-search-suggestion-title">
+                              {suggestion.title}
+                            </span>
+                            <span className="student-search-suggestion-description">
+                              {suggestion.description}
+                            </span>
+                          </span>
+                          <span className="student-search-suggestion-type">
+                            {suggestion.type === 'bus' ? 'BUS' : 'ROUTE'}
+                          </span>
+                        </button>
+                      ))
+                    ) : (
+                      <p className="student-search-no-suggestions">
+                        No matching buses or routes found.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {buses.length === 0 ? (
                 <p className="student-empty">No buses available</p>
+              ) : filteredBuses.length === 0 ? (
+                <p className="student-empty">No buses match your search.</p>
               ) : (
                 <div className="bus-list">
-                  {buses.map((bus) => (
+                  {filteredBuses.map((bus) => (
                     <button
                       key={bus.number}
-                      className={`bus-item ${
-                        selectedBus?.number === bus.number
-                          ? 'selected'
-                          : ''
-                      }`}
-                      onClick={() => setSelectedBus(bus)}
+                      className={`bus-item ${selectedBus?.number === bus.number ? 'selected' : ''}`}
+                      onClick={() => {
+                        setSelectedBus(bus);
+                        setShowSearchSuggestions(false);
+                      }}
                     >
-                      <span className="bus-item-name">
-                        Bus {bus.number}
-                      </span>
-
+                      <span className="bus-item-name">Bus {bus.number}</span>
                       <span
                         className={`bus-item-status ${
-                          bus.status === 'Online'
-                            ? 'status-online'
-                            : 'status-offline'
+                          bus.status === 'Online' ? 'status-online' : 'status-offline'
                         }`}
                       >
                         {bus.status}
                       </span>
-
-                      <span className="bus-item-route">
-                        Route: {bus.route}
-                      </span>
+                      <span className="bus-item-route">Route: {bus.route}</span>
                     </button>
                   ))}
                 </div>
@@ -246,13 +353,17 @@ const StudentDashboard = () => {
             </section>
 
             <section>
+              <div className="student-map-legend">
+                <span><i className="student-map-dot student-map-dot-online" /> Online bus</span>
+                <span><i className="student-map-dot student-map-dot-offline" /> Offline bus</span>
+                <span><i className="student-map-dot student-map-dot-selected" /> Selected bus</span>
+              </div>
               <BusMap
-                buses={buses}
+                buses={filteredBuses}
                 selectedBus={selectedBus}
                 height="500px"
               />
             </section>
-
           </div>
         )}
 
@@ -261,16 +372,11 @@ const StudentDashboard = () => {
             <h2 className="student-panel-title">Bus Routes</h2>
 
             {routes.length === 0 ? (
-              <p className="student-empty">
-                No routes available
-              </p>
+              <p className="student-empty">No routes available</p>
             ) : (
               <div className="student-route-list">
                 {routes.map((route) => (
-                  <div
-                    key={route._id}
-                    className="student-route-card"
-                  >
+                  <div key={route._id} className="student-route-card">
                     <h3>{route.routeName}</h3>
 
                     <div className="route-points">
@@ -288,13 +394,9 @@ const StudentDashboard = () => {
                     {route.stops && route.stops.length > 0 && (
                       <div className="route-stops">
                         <strong>Route Stops</strong>
-
                         <div className="route-stop-list">
                           {route.stops.map((stop, index) => (
-                            <span
-                              key={index}
-                              className="route-stop"
-                            >
+                            <span key={index} className="route-stop">
                               {stop.name}
                             </span>
                           ))}
@@ -310,41 +412,28 @@ const StudentDashboard = () => {
 
         {activeTab === 'notifications' && (
           <section className="student-panel">
-            <h2 className="student-panel-title">
-              Notifications & Alerts
-            </h2>
+            <h2 className="student-panel-title">Notifications & Alerts</h2>
 
             {notifications.length === 0 ? (
-              <p className="student-empty">
-                No notifications available
-              </p>
+              <p className="student-empty">No notifications available</p>
             ) : (
               <div className="student-notification-list">
                 {notifications.map((notification) => (
                   <div
                     key={notification._id}
                     className={`student-notification ${
-                      ['alert', 'warning', 'announcement'].includes(
-                        notification.type
-                      )
+                      ['alert', 'warning', 'announcement'].includes(notification.type)
                         ? notification.type
                         : ''
                     }`}
                   >
                     <div className="notification-heading">
                       <h3>{notification.title}</h3>
-
-                      <span className="notification-type">
-                        {notification.type}
-                      </span>
+                      <span className="notification-type">{notification.type}</span>
                     </div>
-
                     <p>{notification.message}</p>
-
                     <small>
-                      {new Date(
-                        notification.createdAt
-                      ).toLocaleString()}
+                      {new Date(notification.createdAt).toLocaleString()}
                     </small>
                   </div>
                 ))}
@@ -355,10 +444,7 @@ const StudentDashboard = () => {
 
         {activeTab === 'gallery' && (
           <section className="student-panel">
-            <h2 className="student-panel-title">
-              Campus Bus Gallery
-            </h2>
-
+            <h2 className="student-panel-title">Campus Bus Gallery</h2>
             <div className="student-gallery">
               <img src="/bus_img1.jpg" alt="Campus bus 1" />
               <img src="/bus_img2.jpg" alt="Campus bus 2" />
@@ -367,7 +453,6 @@ const StudentDashboard = () => {
             </div>
           </section>
         )}
-
       </main>
     </div>
   );
