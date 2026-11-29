@@ -14,6 +14,7 @@ const StudentDashboard = () => {
 
   const [searchQuery, setSearchQuery] = useState('');
   const [showSearchSuggestions, setShowSearchSuggestions] = useState(false);
+  const [lastLiveUpdate, setLastLiveUpdate] = useState(null);
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -49,12 +50,14 @@ const StudentDashboard = () => {
           updatedBuses[busIndex] = {
             ...updatedBuses[busIndex],
             location: data.location,
+            lastLocationUpdate: new Date().toISOString(),
             status: 'Online'
           };
         } else {
           updatedBuses.push({
             number: data.busNumber,
             location: data.location,
+            lastLocationUpdate: new Date().toISOString(),
             status: 'Online',
             route: data.route || 'Unknown'
           });
@@ -62,6 +65,7 @@ const StudentDashboard = () => {
 
         return updatedBuses;
       });
+      setLastLiveUpdate(new Date());
     });
 
     socketEvents.onDriverStatusChange((data) => {
@@ -110,7 +114,12 @@ const StudentDashboard = () => {
           number: bus.busNumber,
           location: bus.currentLocation,
           status: bus.driver?.isOnline ? 'Online' : 'Offline',
-          route: bus.route?.routeName || 'Unknown'
+          route: bus.route?.routeName || 'Unknown',
+          driverName: bus.driver?.name || 'Not assigned',
+          driverPhone: bus.driver?.phone || 'Not available',
+          capacity: bus.capacity ?? 'Not available',
+          startPoint: bus.route?.startPoint?.name || 'Not available',
+          endPoint: bus.route?.endPoint?.name || 'Not available'
         }))
       );
     } catch (error) {
@@ -358,11 +367,129 @@ const StudentDashboard = () => {
                 <span><i className="student-map-dot student-map-dot-offline" /> Offline bus</span>
                 <span><i className="student-map-dot student-map-dot-selected" /> Selected bus</span>
               </div>
+              <div className={`student-live-update ${lastLiveUpdate ? 'has-live-update' : ''}`} aria-live="polite">
+                <span className="student-live-update-indicator" />
+                <span>
+                  {lastLiveUpdate
+                    ? `Live location received at ${lastLiveUpdate.toLocaleTimeString()}`
+                    : 'Waiting for the next live bus location update'}
+                </span>
+              </div>
               <BusMap
                 buses={filteredBuses}
                 selectedBus={selectedBus}
                 height="500px"
               />
+
+              {selectedBus && (() => {
+                const selectedRoute = routes.find(
+                  (route) => route.routeName === selectedBus.route
+                );
+
+                const routeStops = selectedRoute
+                  ? [
+                      {
+                        key: 'start',
+                        type: 'start',
+                        name: selectedRoute.startPoint?.name || selectedBus.startPoint || 'Start point'
+                      },
+                      ...(Array.isArray(selectedRoute.stops)
+                        ? selectedRoute.stops.map((stop, index) => ({
+                            key: `stop-${index}`,
+                            type: 'stop',
+                            name: typeof stop === 'string' ? stop : stop?.name || 'Unnamed stop'
+                          }))
+                        : []),
+                      {
+                        key: 'end',
+                        type: 'end',
+                        name: selectedRoute.endPoint?.name || selectedBus.endPoint || 'End point'
+                      }
+                    ]
+                  : [];
+
+                return (
+                  <section className="bus-route-stops-panel" aria-live="polite">
+                    <div className="bus-route-stops-heading">
+                      <div>
+                        <p className="bus-route-stops-eyebrow">ROUTE INFORMATION</p>
+                        <h3>Bus Route Stops</h3>
+                        <p>{selectedBus.route || 'Route not assigned'}</p>
+                      </div>
+                      <span className="bus-route-stops-count">
+                        {routeStops.length > 0 ? `${routeStops.length} points` : 'No route data'}
+                      </span>
+                    </div>
+
+                    {routeStops.length > 0 ? (
+                      <ol className="bus-route-timeline">
+                        {routeStops.map((point, index) => (
+                          <li className={`bus-route-timeline-item ${point.type}`} key={point.key}>
+                            <span className="bus-route-timeline-marker" aria-hidden="true">
+                              {point.type === 'start' ? 'S' : point.type === 'end' ? 'E' : index}
+                            </span>
+                            <div className="bus-route-timeline-content">
+                              <span className="bus-route-point-type">
+                                {point.type === 'start'
+                                  ? 'Starting point'
+                                  : point.type === 'end'
+                                    ? 'Destination'
+                                    : `Stop ${index}`}
+                              </span>
+                              <strong>{point.name}</strong>
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="bus-route-stops-empty">
+                        Route stops are not available for this bus yet. Please check the Routes tab or contact the administrator.
+                      </p>
+                    )}
+                  </section>
+                );
+              })()}
+
+              {selectedBus && (
+                <div className="selected-bus-details" aria-live="polite">
+                  <div className="selected-bus-details-header">
+                    <div>
+                      <p className="selected-bus-eyebrow">SELECTED BUS</p>
+                      <h3>Bus {selectedBus.number}</h3>
+                    </div>
+                    <span className={`selected-bus-status ${selectedBus.status === 'Online' ? 'is-online' : 'is-offline'}`}>
+                      {selectedBus.status || 'Unknown'}
+                    </span>
+                  </div>
+
+                  <div className="selected-bus-details-grid">
+                    <div className="selected-bus-detail">
+                      <span>Route</span>
+                      <strong>{selectedBus.route || 'Unknown'}</strong>
+                    </div>
+                    <div className="selected-bus-detail">
+                      <span>Driver</span>
+                      <strong>{selectedBus.driverName || 'Not assigned'}</strong>
+                    </div>
+                    <div className="selected-bus-detail">
+                      <span>Driver contact</span>
+                      <strong>{selectedBus.driverPhone || 'Not available'}</strong>
+                    </div>
+                    <div className="selected-bus-detail">
+                      <span>Bus capacity</span>
+                      <strong>{selectedBus.capacity ?? 'Not available'}</strong>
+                    </div>
+                    <div className="selected-bus-detail">
+                      <span>Starting point</span>
+                      <strong>{selectedBus.startPoint || 'Not available'}</strong>
+                    </div>
+                    <div className="selected-bus-detail">
+                      <span>Ending point</span>
+                      <strong>{selectedBus.endPoint || 'Not available'}</strong>
+                    </div>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
         )}

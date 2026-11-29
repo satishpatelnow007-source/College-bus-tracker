@@ -522,3 +522,291 @@
     align-items: flex-start;
   }
 }
+
+
+/* Selected bus details panel */
+.selected-bus-details {
+  margin-top: 18px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #dbe5f1;
+  border-radius: 12px;
+  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05);
+}
+
+.selected-bus-details-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #e8eef5;
+}
+
+.selected-bus-eyebrow {
+  margin: 0 0 5px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.selected-bus-details-header h3 {
+  margin: 0;
+  color: #172b4d;
+  font-size: 19px;
+}
+
+.selected-bus-status {
+  padding: 6px 11px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.selected-bus-status.is-online {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.selected-bus-status.is-offline {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.selected-bus-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 17px;
+}
+
+.selected-bus-detail {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.selected-bus-detail span {
+  color: #64748b;
+  font-size: 12px;
+}
+
+.selected-bus-detail strong {
+  overflow-wrap: anywhere;
+  color: #172b4d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+@media (max-width: 550px) {
+  .selected-bus-details {
+    padding: 16px;
+  }
+
+  .selected-bus-details-grid {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+}
+
+/* Map marker legend */
+.student-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin-bottom: 12px;
+  color: #64748b;
+  font-size: 12px;
+}
+
+.student-map-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.student-map-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.student-map-dot-online { background: #16a34a; }
+.student-map-dot-offline { background: #dc2626; }
+.student-map-dot-selected { background: #2563eb; }
+
+
+/* Live location update indicator */
+.student-live-update {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #64748b;
+  font-size: 12px;
+}
+.student-live-update.has-live-update {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+.student-live-update-indicator {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.student-live-update.has-live-update .student-live-update-indicator {
+  background: #16a34a;
+  box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+}
+
+
+/* Selected bus route stops timeline */
+.bus-route-stops-panel {
+  margin-top: 18px;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid #e5eaf2;
+  border-radius: 12px;
+  box-shadow: 0 4px 15px rgba(15, 23, 42, 0.03);
+}
+
+.bus-route-stops-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.bus-route-stops-eyebrow {
+  margin: 0 0 6px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+}
+
+.bus-route-stops-heading h3 {
+  margin: 0;
+  color: #172b4d;
+  font-size: 19px;
+}
+
+.bus-route-stops-heading p:last-child {
+  margin: 6px 0 0;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.bus-route-stops-count {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bus-route-timeline {
+  position: relative;
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bus-route-timeline-item {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  min-height: 66px;
+}
+
+.bus-route-timeline-item:not(:last-child)::before {
+  position: absolute;
+  top: 31px;
+  bottom: -1px;
+  left: 14px;
+  width: 2px;
+  background: #dbeafe;
+  content: "";
+}
+
+.bus-route-timeline-marker {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  border: 2px solid #bfdbfe;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.bus-route-timeline-item.start .bus-route-timeline-marker {
+  background: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.bus-route-timeline-item.end .bus-route-timeline-marker {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.bus-route-timeline-content {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 1px 0 17px;
+}
+
+.bus-route-point-type {
+  color: #64748b;
+  font-size: 11px;
+}
+
+.bus-route-timeline-content strong {
+  color: #172b4d;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.bus-route-stops-empty {
+  margin: 0;
+  padding: 16px;
+  background: #f8fafc;
+  color: #64748b;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 550px) {
+  .bus-route-stops-panel {
+    padding: 17px;
+  }
+
+  .bus-route-stops-heading {
+    flex-direction: column;
+  }
+}
